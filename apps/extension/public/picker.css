@@ -1,0 +1,68 @@
+.ba-picker-overlay {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2147483646;
+  background: rgba(56, 132, 255, 0.18);
+  border: 2px solid rgb(56, 132, 255);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+  transition: all 60ms ease-out;
+}
+
+.ba-picker-toast {
+  position: fixed;
+  z-index: 2147483647;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 20, 20, 0.92);
+  color: #fff;
+  font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+html.ba-picker-active,
+html.ba-picker-active * {
+  cursor: crosshair !important;
+}
+
+.ba-picker-legend {
+  position: fixed;
+  z-index: 2147483647;
+  min-width: 230px;
+  max-width: 300px;
+  background: rgba(20, 20, 22, 0.94);
+  color: #eaeaea;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: 8px 10px;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  user-select: none;
+}
+
+.ba-picker-title {
+  font-weight: 600;
+  color: rgb(120, 170, 255);
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ba-picker-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 1px 0;
+}
+
+.ba-picker-key {
+  color: rgb(120, 170, 255);
+  white-space: nowrap;
+}

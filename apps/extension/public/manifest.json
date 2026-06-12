@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Browser Agent",
+  "version": "0.1.0",
+  "description": "Run OpenCode tasks from a Chrome side panel.",
+  "permissions": ["sidePanel", "tabs", "activeTab", "scripting", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "side_panel": {
+    "default_path": "src/sidepanel/index.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src ws://127.0.0.1:3877 http://127.0.0.1:3877"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["console_hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["picker.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Browser Agent"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "browser-agent",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "apps/server",
+    "apps/extension",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev": "node scripts/run-dev.mjs",
+    "dev:server": "npm run dev --workspace=@browser-agent/server",
+    "copy:extension": "node scripts/copy-extension.mjs",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.11",
+    "typescript": "~5.8.3"
+  }
+}
