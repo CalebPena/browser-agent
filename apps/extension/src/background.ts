@@ -41,7 +41,7 @@ let reconnectTimer: number | undefined
 
 const state: BackgroundState = {
   connectionState: 'connecting',
-  settings: { projectRoot: '~/' },
+  settings: { projectRoot: '~/', activeAgentRunner: 'opencode' },
   projects: [],
   tasksByProject: {},
   pickedContextsByTarget: {},

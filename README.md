@@ -31,10 +31,13 @@ Edit `browser-agent.local.json` for your machine:
   "extensionDir": "/path/to/chromeExtensions/browser-agent",
   "projectRoot": "~/projects/",
   "serverPort": 3877,
+  "activeAgentRunner": "opencode",
   "opencodeBin": "opencode",
   "opencodeModel": "openai/gpt-5.5",
   "opencodeVariant": "medium",
-  "opencodeAgent": "browser-agent-task"
+  "opencodeAgent": "browser-agent-task",
+  "claudeBin": "claude",
+  "claudeModel": "sonnet"
 }
 ```
 
@@ -48,10 +51,13 @@ Config fields:
 | `extensionDir` | Folder where `npm run dev` copies the built unpacked extension. Required for `npm run dev` and `npm run copy:extension`. | none |
 | `projectRoot` | Initial directory shown when adding projects in the side panel. | `~/` |
 | `serverPort` | Local WebSocket port used by the server and extension build. | `3877` |
+| `activeAgentRunner` | Agent CLI used for new tasks. Use `opencode` or `claude`. | `opencode` |
 | `opencodeBin` | OpenCode executable name or path. | `opencode` |
 | `opencodeModel` | Model passed to `opencode run --model`. Omit to use OpenCode's default. | none |
 | `opencodeVariant` | Variant passed to `opencode run --variant`. Omit to use OpenCode's default. | none |
 | `opencodeAgent` | Agent name injected into OpenCode config and passed with `--agent`. | `browser-agent-task` |
+| `claudeBin` | Claude CLI executable name or path. | `claude` |
+| `claudeModel` | Model passed to `claude --model`. Omit to use Claude's default. | none |
 
 Environment variables override matching local config values:
 
@@ -60,10 +66,13 @@ Environment variables override matching local config values:
 | `BROWSER_AGENT_EXTENSION_DIR` | `extensionDir` |
 | `BROWSER_AGENT_PROJECT_ROOT` | `projectRoot` |
 | `BROWSER_AGENT_PORT` | `serverPort` |
+| `BROWSER_AGENT_AGENT_RUNNER` | `activeAgentRunner` |
 | `OPENCODE_BIN` | `opencodeBin` |
 | `OPENCODE_MODEL` | `opencodeModel` |
 | `OPENCODE_VARIANT` | `opencodeVariant` |
 | `OPENCODE_AGENT` | `opencodeAgent` |
+| `CLAUDE_BIN` | `claudeBin` |
+| `CLAUDE_MODEL` | `claudeModel` |
 
 ## Run Everything
 
@@ -135,7 +144,19 @@ Then load `apps/extension/dist` in Chrome:
 
 This is useful when you do not want to copy the build to `extensionDir`.
 
-## OpenCode
+## Agent Runners
+
+New tasks use `activeAgentRunner`. Existing tasks keep the runner they started
+with. If you switch `activeAgentRunner`, Browser Agent will not continue older
+tasks created with a different runner.
+
+Use OpenCode:
+
+```json
+{
+  "activeAgentRunner": "opencode"
+}
+```
 
 The server runs OpenCode with:
 
@@ -154,6 +175,22 @@ OPENCODE_AGENT=browser-agent-task
 ```
 
 The server injects the Browser Agent prompt through `OPENCODE_CONFIG_CONTENT` so target projects do not need their own `.opencode` config for the MVP.
+
+Use Claude CLI:
+
+```json
+{
+  "activeAgentRunner": "claude",
+  "claudeBin": "claude",
+  "claudeModel": "sonnet"
+}
+```
+
+The server runs Claude with:
+
+```bash
+claude -p "<prompt>" --output-format stream-json --verbose --dangerously-skip-permissions --append-system-prompt "<browser-agent-prompt>"
+```
 
 ## Development
 

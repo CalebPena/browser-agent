@@ -16,6 +16,7 @@ export type ProjectPatch = Partial<Pick<Project, 'name' | 'cwd'>>
 
 export type BrowserAgentSettings = {
   projectRoot: string
+  activeAgentRunner: AgentRunnerName
 }
 
 export type PageContext = {
@@ -49,7 +50,7 @@ export type PickedContext = {
 
 export type TaskStatus = 'running' | 'ready' | 'complete' | 'archived' | 'failed'
 
-export type AgentRunnerName = 'opencode'
+export type AgentRunnerName = 'opencode' | 'claude'
 
 export type TaskIteration = {
   prompt: string

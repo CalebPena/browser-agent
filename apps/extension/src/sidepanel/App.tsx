@@ -53,7 +53,7 @@ type BgMessage =
 
 const initialState: BackgroundState = {
   connectionState: 'connecting',
-  settings: { projectRoot: '~/' },
+  settings: { projectRoot: '~/', activeAgentRunner: 'opencode' },
   projects: [],
   tasksByProject: {},
   pickedContextsByTarget: {},
@@ -573,14 +573,21 @@ function TaskCard({
   const [menuOpen, setMenuOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [showChanges, setShowChanges] = useState(false)
+  const [followError, setFollowError] = useState<string | null>(null)
   const drainingRef = useRef(false)
   const latest = task.iterations[task.iterations.length - 1]
   const previous = task.iterations.slice(0, -1)
   const changed = useMemo(() => [...new Set(task.iterations.flatMap((iteration) => iteration.modifiedFiles))], [task.iterations])
+  const runnerMismatch = Boolean(task.activeAgentRunner && task.agentRunner !== task.activeAgentRunner)
 
   async function follow() {
     const trimmed = draft.trim()
     if (!trimmed) return
+    if (runnerMismatch) {
+      setFollowError(`Cannot continue a ${task.agentRunner} task while ${task.activeAgentRunner} is the active runner.`)
+      return
+    }
+    setFollowError(null)
     const pageContext = await collectPageContext(contextKey)
     if (task.status === 'running') {
       setQueuedFollowUps((prev) => [...prev, { id: requestId(), prompt: trimmed, pageContext }])
@@ -588,7 +595,11 @@ function TaskCard({
       onClearContext(contextKey)
       return
     }
-    await send({ type: 'tasks.follow', requestId: requestId(), projectId: task.projectId, threadId: task.threadId, prompt: trimmed, pageContext })
+    const response = await send({ type: 'tasks.follow', requestId: requestId(), projectId: task.projectId, threadId: task.threadId, prompt: trimmed, pageContext })
+    if (response.type === 'response' && !response.ok) {
+      setFollowError(response.error)
+      return
+    }
     onSetDraft(contextKey, '')
     onClearContext(contextKey)
   }
@@ -600,7 +611,8 @@ function TaskCard({
     ;(async () => {
       try {
         setQueuedFollowUps((prev) => prev.filter((item) => item.id !== head.id))
-        await send({ type: 'tasks.follow', requestId: requestId(), projectId: task.projectId, threadId: task.threadId, prompt: head.prompt, pageContext: head.pageContext })
+        const response = await send({ type: 'tasks.follow', requestId: requestId(), projectId: task.projectId, threadId: task.threadId, prompt: head.prompt, pageContext: head.pageContext })
+        if (response.type === 'response' && !response.ok) setFollowError(response.error)
       } finally {
         drainingRef.current = false
       }
@@ -657,7 +669,7 @@ function TaskCard({
 
           {!isClosed && (
             <div className="space-y-1.5">
-              {queuedFollowUps.length > 0 && (
+              {!runnerMismatch && queuedFollowUps.length > 0 && (
                 <ul className="space-y-1">
                   {queuedFollowUps.map((item) => (
                     <li key={item.id} className="flex items-start gap-1 rounded border border-dashed bg-muted/30 px-2 py-1 text-[11px]">
@@ -675,23 +687,32 @@ function TaskCard({
                   ))}
                 </ul>
               )}
-              <Textarea
-                value={draft}
-                onChange={(event) => onSetDraft(contextKey, event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || event.shiftKey) return
-                  event.preventDefault()
-                  void follow()
-                }}
-                placeholder={isRunning ? 'Queue a follow-up to send when the agent finishes...' : 'Follow up to refine this thread...'}
-                className="min-h-16 text-xs"
-              />
-              <ContextChipList contexts={contexts} active={pickerActive} onRemove={(id) => onRemoveContext(contextKey, id)} />
+              {!runnerMismatch && followError && <p className="whitespace-pre-wrap text-xs text-destructive">{followError}</p>}
+              {!runnerMismatch && (
+                <>
+                  <Textarea
+                    value={draft}
+                    onChange={(event) => onSetDraft(contextKey, event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' || event.shiftKey) return
+                      event.preventDefault()
+                      void follow()
+                    }}
+                    placeholder={isRunning ? 'Queue a follow-up to send when the agent finishes...' : 'Follow up to refine this thread...'}
+                    className="min-h-16 text-xs"
+                  />
+                  <ContextChipList contexts={contexts} active={pickerActive} onRemove={(id) => onRemoveContext(contextKey, id)} />
+                </>
+              )}
               <div className="flex flex-wrap gap-1.5">
-                <Button className="h-7 gap-1 text-xs" variant={pickerActive ? 'default' : 'outline'} size="sm" onClick={() => onAttachContext(contextKey)}>
-                  <Crosshair className="size-3" /> Attach context
-                </Button>
-                <Button className="h-7 text-xs" size="sm" onClick={follow} disabled={!draft.trim()}>{isRunning ? 'Queue follow-up' : 'Send follow-up'}</Button>
+                {!runnerMismatch && (
+                  <>
+                    <Button className="h-7 gap-1 text-xs" variant={pickerActive ? 'default' : 'outline'} size="sm" onClick={() => onAttachContext(contextKey)}>
+                      <Crosshair className="size-3" /> Attach context
+                    </Button>
+                    <Button className="h-7 text-xs" size="sm" onClick={follow} disabled={!draft.trim()}>{isRunning ? 'Queue follow-up' : 'Send follow-up'}</Button>
+                  </>
+                )}
                 {(task.status === 'ready' || task.status === 'failed') && <Button className="h-7 text-xs" variant="outline" size="sm" onClick={() => void setStatusAndCollapse('complete')}>Mark complete</Button>}
                 <TaskOverflow
                   open={menuOpen}

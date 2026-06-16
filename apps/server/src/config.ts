@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
-import type { BrowserAgentSettings, Project, ProjectPatch } from '@browser-agent/shared'
+import type { AgentRunnerName, BrowserAgentSettings, Project, ProjectPatch } from '@browser-agent/shared'
 
 type Config = {
   projects: Project[]
@@ -12,10 +12,13 @@ type Config = {
 type LocalConfig = {
   projectRoot?: string
   serverPort?: number
+  activeAgentRunner?: AgentRunnerName
   opencodeBin?: string
   opencodeModel?: string
   opencodeVariant?: string
   opencodeAgent?: string
+  claudeBin?: string
+  claudeModel?: string
 }
 
 export const DATA_DIR = path.join(os.homedir(), '.local/share/browser-agent')
@@ -53,7 +56,14 @@ export function getSettings(): BrowserAgentSettings {
   const local = readLocalConfig()
   return {
     projectRoot: process.env.BROWSER_AGENT_PROJECT_ROOT || local.projectRoot || '~/',
+    activeAgentRunner: getActiveAgentRunner(),
   }
+}
+
+export function getActiveAgentRunner(): AgentRunnerName {
+  const local = readLocalConfig()
+  const raw = process.env.BROWSER_AGENT_AGENT_RUNNER || local.activeAgentRunner || 'opencode'
+  return raw === 'claude' ? 'claude' : 'opencode'
 }
 
 export function getServerPort(): number {
@@ -73,6 +83,17 @@ export function getOpenCodeSettings(): {
     agent: process.env.OPENCODE_AGENT || local.opencodeAgent || 'browser-agent-task',
     model: process.env.OPENCODE_MODEL || local.opencodeModel,
     variant: process.env.OPENCODE_VARIANT || local.opencodeVariant,
+  }
+}
+
+export function getClaudeSettings(): {
+  bin: string
+  model?: string
+} {
+  const local = readLocalConfig()
+  return {
+    bin: process.env.CLAUDE_BIN || local.claudeBin || 'claude',
+    model: process.env.CLAUDE_MODEL || local.claudeModel,
   }
 }
 
@@ -150,10 +171,13 @@ function readLocalConfig(): LocalConfig {
     return {
       projectRoot: readString(parsed, 'projectRoot'),
       serverPort: readNumber(parsed, 'serverPort'),
+      activeAgentRunner: readAgentRunner(parsed, 'activeAgentRunner'),
       opencodeBin: readString(parsed, 'opencodeBin'),
       opencodeModel: readString(parsed, 'opencodeModel'),
       opencodeVariant: readString(parsed, 'opencodeVariant'),
       opencodeAgent: readString(parsed, 'opencodeAgent'),
+      claudeBin: readString(parsed, 'claudeBin'),
+      claudeModel: readString(parsed, 'claudeModel'),
     }
   } catch {
     return {}
@@ -168,4 +192,9 @@ function readString(value: object, key: string): string | undefined {
 function readNumber(value: object, key: string): number | undefined {
   const item = (value as Record<string, unknown>)[key]
   return typeof item === 'number' && Number.isFinite(item) ? item : undefined
+}
+
+function readAgentRunner(value: object, key: string): AgentRunnerName | undefined {
+  const item = (value as Record<string, unknown>)[key]
+  return item === 'opencode' || item === 'claude' ? item : undefined
 }

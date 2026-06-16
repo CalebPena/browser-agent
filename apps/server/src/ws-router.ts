@@ -12,13 +12,12 @@ import {
 } from './config.js'
 import { completePath } from './paths.js'
 import { getTaskDir, listTasks, newThreadId, readTask, setStatus, writeTask } from './agents/store.js'
-import { openCodeRunner } from './agents/opencode-runner.js'
+import { getActiveRunner, getRunner } from './agents/runners.js'
 
 const VERSION = '0.1.0'
 const clients = new Set<WebSocket>()
 const extensionClients = new Set<WebSocket>()
 const pendingAiHooksRequests = new Map<string, { ws: WebSocket; requestId: string }>()
-const activeRunnerName = 'opencode' as const
 const CONTEXT_DIR = path.resolve(process.cwd(), '.browser-agent/context')
 
 export function attachClient(ws: WebSocket): void {
@@ -84,6 +83,7 @@ async function handleRaw(ws: WebSocket, raw: string): Promise<void> {
         return
       case 'tasks.start': {
         const project = requireProject(msg.projectId)
+        const activeRunner = getActiveRunner()
         const prompt = msg.prompt.trim()
         if (!prompt) throw new Error('prompt is required')
         const threadId = newThreadId()
@@ -94,13 +94,13 @@ async function handleRaw(ws: WebSocket, raw: string): Promise<void> {
           projectId: project.id,
           iterations: [{ prompt, pageContext, status: 'running', modifiedFiles: [], startedAt: now }],
           status: 'running',
-          agentRunner: activeRunnerName,
+          agentRunner: activeRunner.name,
           createdAt: now,
           updatedAt: now,
         }
         writeTask(task)
         broadcastTask(project.id, threadId)
-        await openCodeRunner.start(threadId, prompt, buildContext(project, threadId), pageContext)
+        await activeRunner.runner.start(threadId, prompt, buildContext(project, threadId), pageContext)
         respond(ws, msg.requestId, { task: withRuntime(task) })
         return
       }
@@ -108,6 +108,10 @@ async function handleRaw(ws: WebSocket, raw: string): Promise<void> {
         const project = requireProject(msg.projectId)
         const task = readTask(project.id, msg.threadId)
         if (!task) throw new Error('Task not found')
+        const activeRunner = getActiveRunner()
+        if (task.agentRunner !== activeRunner.name) {
+          throw new Error(`Cannot continue a ${task.agentRunner} task while ${activeRunner.name} is the active runner`)
+        }
         const prompt = msg.prompt.trim()
         if (!prompt) throw new Error('prompt is required')
         const now = new Date().toISOString()
@@ -117,13 +121,15 @@ async function handleRaw(ws: WebSocket, raw: string): Promise<void> {
         task.updatedAt = now
         writeTask(task)
         broadcastTask(project.id, msg.threadId)
-        await openCodeRunner.follow(msg.threadId, prompt, buildContext(project, msg.threadId), pageContext)
+        await activeRunner.runner.follow(msg.threadId, prompt, buildContext(project, msg.threadId), pageContext)
         respond(ws, msg.requestId, { task: withRuntime(task) })
         return
       }
       case 'tasks.cancel':
         requireProject(msg.projectId)
-        await openCodeRunner.cancel(msg.threadId)
+        await (readTask(msg.projectId, msg.threadId)
+          ? getRunner(readTask(msg.projectId, msg.threadId)!.agentRunner)
+          : getActiveRunner().runner).cancel(msg.threadId)
         broadcastTask(msg.projectId, msg.threadId)
         respond(ws, msg.requestId, { task: readTask(msg.projectId, msg.threadId) })
         return
@@ -248,11 +254,12 @@ function safeFileName(value: string): string {
 
 function withRuntime(task: Task): Task {
   const project = getProject(task.projectId)
-  if (!project) return { ...task, activeAgentRunner: activeRunnerName }
+  const activeRunner = getActiveRunner()
+  if (!project) return { ...task, activeAgentRunner: activeRunner.name }
   return {
     ...task,
-    activeAgentRunner: activeRunnerName,
-    resumeCommand: openCodeRunner.resumeCommand(task.threadId, { cwd: project.cwd, projectId: project.id }),
+    activeAgentRunner: activeRunner.name,
+    resumeCommand: getRunner(task.agentRunner).resumeCommand(task.threadId, { cwd: project.cwd, projectId: project.id }),
   }
 }
 

@@ -3,7 +3,7 @@ import type { PageContext } from '@browser-agent/shared'
 export const SUMMARY_MARKER_START = '<<TASK_RESULT>>'
 export const SUMMARY_MARKER_END = '<<TASK_END>>'
 
-export const SYSTEM_PROMPT = `You are Browser Agent, an OpenCode agent editing the selected frontend project.
+export const SYSTEM_PROMPT = `You are Browser Agent, an AI coding agent editing the selected frontend project.
 
 The current working directory is the configured project directory. Inspect before editing. Prefer minimal correct changes. Preserve the existing design system and code style unless the user asks for a new direction. Use attached browser context when it is relevant. Run appropriate checks when feasible.
 
