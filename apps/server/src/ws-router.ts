@@ -11,7 +11,7 @@ import {
   updateProject,
 } from './config.js'
 import { completePath } from './paths.js'
-import { getTaskDir, listTasks, newThreadId, readTask, setStatus, writeTask } from './agents/store.js'
+import { finishLastIteration, getTaskDir, listTasks, newThreadId, readTask, setStatus, writeTask } from './agents/store.js'
 import { getActiveRunner, getRunner } from './agents/runners.js'
 
 const VERSION = '0.1.0'
@@ -127,9 +127,13 @@ async function handleRaw(ws: WebSocket, raw: string): Promise<void> {
       }
       case 'tasks.cancel':
         requireProject(msg.projectId)
-        await (readTask(msg.projectId, msg.threadId)
-          ? getRunner(readTask(msg.projectId, msg.threadId)!.agentRunner)
+        const task = readTask(msg.projectId, msg.threadId)
+        const cancelled = await (task
+          ? getRunner(task.agentRunner)
           : getActiveRunner().runner).cancel(msg.threadId)
+        if (!cancelled && task?.status === 'running') {
+          finishLastIteration(msg.projectId, msg.threadId, { status: 'failed', error: 'Stopped by user', modifiedFiles: [] }, 'failed')
+        }
         broadcastTask(msg.projectId, msg.threadId)
         respond(ws, msg.requestId, { task: readTask(msg.projectId, msg.threadId) })
         return

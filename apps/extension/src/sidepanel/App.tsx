@@ -830,7 +830,7 @@ function IterationView({ iteration, index, muted, onStop }: { iteration: Task['i
         {iteration.completedAt && <span className="ml-auto">{formatRelativeTime(iteration.completedAt)}</span>}
         {onStop && <Button className="ml-auto h-6 px-2 text-[11px]" variant="destructive" size="sm" onClick={onStop}>Stop</Button>}
       </div>
-      <p className="whitespace-pre-wrap text-[11px] text-muted-foreground">{iteration.prompt}</p>
+      <p className="max-h-32 overflow-auto whitespace-pre-wrap rounded border bg-muted/20 px-2 py-1.5 text-[11px] text-muted-foreground">{iteration.prompt}</p>
       {showContext && iteration.pageContext && <IterationContext context={iteration.pageContext} />}
       {iteration.summary && <p className="mt-1 whitespace-pre-wrap leading-relaxed">{iteration.summary}</p>}
       {iteration.error && <p className="mt-1 whitespace-pre-wrap text-[11px] text-destructive">{iteration.error}</p>}

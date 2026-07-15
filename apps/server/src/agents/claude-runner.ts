@@ -25,10 +25,10 @@ export const claudeRunner: AgentRunner = {
 
   async cancel(threadId) {
     const proc = inflight.get(threadId)
-    if (!proc) return
+    if (!proc) return false
     cancelledThreads.add(threadId)
-    proc.kill('SIGTERM')
-    inflight.delete(threadId)
+    terminateProcess(threadId, proc)
+    return true
   },
 
   resumeCommand(threadId, ctx) {
@@ -65,6 +65,7 @@ async function spawnClaude(
     cwd: ctx.cwd,
     env: process.env,
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
   })
   inflight.set(threadId, proc)
 
@@ -136,6 +137,27 @@ async function spawnClaude(
     }
     ctx.emitTaskUpdate()
   })
+}
+
+function terminateProcess(threadId: string, proc: ChildProcess): void {
+  sendSignal(proc, 'SIGTERM')
+  setTimeout(() => {
+    if (inflight.get(threadId) === proc) sendSignal(proc, 'SIGKILL')
+  }, 2500).unref()
+}
+
+function sendSignal(proc: ChildProcess, signal: NodeJS.Signals): void {
+  if (!proc.pid) return
+  try {
+    if (process.platform !== 'win32') process.kill(-proc.pid, signal)
+    else proc.kill(signal)
+  } catch {
+    try {
+      proc.kill(signal)
+    } catch {
+      // Process already exited.
+    }
+  }
 }
 
 function readSessionId(evt: Record<string, unknown>): string | undefined {

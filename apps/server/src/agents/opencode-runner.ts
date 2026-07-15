@@ -26,10 +26,10 @@ export const openCodeRunner: AgentRunner = {
 
   async cancel(threadId) {
     const proc = inflight.get(threadId)
-    if (!proc) return
+    if (!proc) return false
     cancelledThreads.add(threadId)
-    proc.kill('SIGTERM')
-    inflight.delete(threadId)
+    terminateProcess(threadId, proc)
+    return true
   },
 
   resumeCommand(threadId, ctx) {
@@ -60,6 +60,7 @@ async function spawnOpenCode(
     cwd: ctx.cwd,
     env: openCodeEnv(agent),
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
   })
   inflight.set(threadId, proc)
 
@@ -131,6 +132,27 @@ async function spawnOpenCode(
     }
     ctx.emitTaskUpdate()
   })
+}
+
+function terminateProcess(threadId: string, proc: ChildProcess): void {
+  sendSignal(proc, 'SIGTERM')
+  setTimeout(() => {
+    if (inflight.get(threadId) === proc) sendSignal(proc, 'SIGKILL')
+  }, 2500).unref()
+}
+
+function sendSignal(proc: ChildProcess, signal: NodeJS.Signals): void {
+  if (!proc.pid) return
+  try {
+    if (process.platform !== 'win32') process.kill(-proc.pid, signal)
+    else proc.kill(signal)
+  } catch {
+    try {
+      proc.kill(signal)
+    } catch {
+      // Process already exited.
+    }
+  }
 }
 
 function openCodeEnv(agent: string): NodeJS.ProcessEnv {

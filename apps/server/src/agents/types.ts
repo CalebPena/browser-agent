@@ -21,7 +21,7 @@ export interface AgentRunner {
     ctx: AgentContext,
     pageContext?: PageContext
   ): Promise<void>
-  cancel(threadId: string): Promise<void>
+  cancel(threadId: string): Promise<boolean>
   resumeCommand(threadId: string, ctx: Pick<AgentContext, 'cwd' | 'projectId'>): string
 }
 
